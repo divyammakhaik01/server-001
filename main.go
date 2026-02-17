@@ -19,10 +19,10 @@ func handleTcpConnection(connection net.Conn) {
 
 	_, err := connection.Read(buff)
 	if err != nil {
-		log.Fatal(err.Error())
+		log.Print(err.Error())
 	}
 
-	time.Sleep(5 * time.Second)
+	time.Sleep(10 * time.Second)
 
 	response := []byte(
 		"HTTP/1.1 200 OK\r\n" +
@@ -46,11 +46,36 @@ func worker(id int, jobs <-chan net.Conn) {
 	}
 }
 
+func listenConnections(listener net.Listener, jobs chan net.Conn) {
+	for {
+		log.Println("waiting for client ")
+		connection, err := listener.Accept()
+
+		if err != nil {
+			log.Print("accept error : ", err)
+		}
+
+		// connection timout after 10 sec -> for both read/write req
+		connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+		connection.SetWriteDeadline(time.Now().Add(5 * time.Second))
+
+		if err != nil {
+			log.Print(err)
+		}
+
+		log.Print("client received ! ")
+
+		jobs <- connection
+
+	}
+}
+
 func main() {
 
-	listener, err := net.Listen("tcp", ":8080")
+	listener, err := net.Listen("tcp", PORT)
+
 	if err != nil {
-		log.Fatalln(err)
+		log.Println(err)
 	}
 	log.Print("Server chal raha hai 🚀")
 
@@ -60,18 +85,6 @@ func main() {
 		go worker(i, jobs)
 	}
 
-	for {
-		log.Println("waiting for client ")
-		connection, err := listener.Accept()
-
-		if err != nil {
-			log.Fatal(err)
-		}
-
-		log.Print("client received ! ")
-
-		jobs <- connection
-
-	}
+	listenConnections(listener, jobs)
 
 }
